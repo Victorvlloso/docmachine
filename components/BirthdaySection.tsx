@@ -219,49 +219,61 @@ async function renderBirthdayCanvas(
     ctx.drawImage(iconsImg, icX, icY, icW, icH);
   } catch { /* icons unavailable */ }
 
-  // ── 6. Photo / BERLINN logo placeholder ───────────────────────────────────
-  const photoX = MX;
+  // ── 6. BERLINN logo frame + photo inside inner rect ──────────────────────
+  //
+  // The BERLINN logo SVG (276×273) has an inner rect at x=99,y=1,w=175,h=175
+  // (the checkered placeholder area). When a photo is uploaded it fills that
+  // inner rect only — the outer box frame with BER/LINN text stays visible.
+  const photoX = MX;   // 85
   const photoY = 1020;
   const photoW = 260;
   const photoH = 260;
 
-  if (imageUrl) {
-    await new Promise<void>((resolve) => {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(photoX, photoY, photoW, photoH);
-        ctx.clip();
-        const scale = Math.max(photoW / img.naturalWidth, photoH / img.naturalHeight);
-        const sw = img.naturalWidth  * scale;
-        const sh = img.naturalHeight * scale;
-        ctx.drawImage(img, photoX + (photoW - sw) / 2, photoY + (photoH - sh) / 2, sw, sh);
-        ctx.restore();
-        // Border
-        ctx.strokeStyle = "rgba(255,255,255,0.7)";
-        ctx.lineWidth   = 2;
-        ctx.strokeRect(photoX, photoY, photoW, photoH);
-        resolve();
-      };
-      img.onerror = () => { drawFallbackPlaceholder(ctx, photoX, photoY, photoW, photoH); resolve(); };
-      img.src = imageUrl;
-    });
-  } else {
-    // Draw BERLINN logo as the photo-frame placeholder
-    try {
-      const logoImg = await loadImg("/assets/berlinn-logo.svg");
-      // Logo SVG is 276×273; draw at photo area maintaining aspect ratio
-      const logoScale = Math.min(photoW / 276, photoH / 273);
-      const lw = Math.round(276 * logoScale);
-      const lh = Math.round(273 * logoScale);
-      const lx = photoX + (photoW - lw) / 2;
-      const ly = photoY + (photoH - lh) / 2;
+  try {
+    const logoImg   = await loadImg("/assets/berlinn-logo.svg");
+    const logoScale = Math.min(photoW / 276, photoH / 273);
+    const lw = Math.round(276 * logoScale);   // 260
+    const lh = Math.round(273 * logoScale);   // 257
+    const lx = photoX + (photoW - lw) / 2;   // 85
+    const ly = photoY + (photoH - lh) / 2;   // 1021.5
+
+    // Inner rect in canvas coords (SVG inner rect: x=99,y=1,w=175,h=175)
+    const scX = lw / 276;
+    const scY = lh / 273;
+    const ix = Math.round(lx + 99  * scX);   // ≈178
+    const iy = Math.round(ly + 1   * scY);   // ≈1022
+    const iw = Math.round(175      * scX);   // ≈165
+    const ih = Math.round(175      * scY);   // ≈165
+
+    if (imageUrl) {
+      // Draw user photo clipped to the inner rect, then draw logo frame on top
+      await new Promise<void>((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          // Fill inner rect with the photo (cover fit)
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(ix, iy, iw, ih);
+          ctx.clip();
+          const scale = Math.max(iw / img.naturalWidth, ih / img.naturalHeight);
+          const sw = img.naturalWidth  * scale;
+          const sh = img.naturalHeight * scale;
+          ctx.drawImage(img, ix + (iw - sw) / 2, iy + (ih - sh) / 2, sw, sh);
+          ctx.restore();
+          // Overlay the logo frame on top so border/text remain visible
+          ctx.drawImage(logoImg, lx, ly, lw, lh);
+          resolve();
+        };
+        img.onerror = () => { ctx.drawImage(logoImg, lx, ly, lw, lh); resolve(); };
+        img.src = imageUrl;
+      });
+    } else {
+      // No photo — just show the logo with the checkered inner area
       ctx.drawImage(logoImg, lx, ly, lw, lh);
-    } catch {
-      drawFallbackPlaceholder(ctx, photoX, photoY, photoW, photoH);
     }
+  } catch {
+    drawFallbackPlaceholder(ctx, photoX, photoY, photoW, photoH);
   }
 
   return fit.fits ? null : "Texto muito longo para este layout.";
