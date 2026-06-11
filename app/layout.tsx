@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import AppGate from "@/components/AppGate";
 
 export const metadata: Metadata = {
   title: "DocMachine — Osllo Work",
@@ -13,7 +14,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" className="h-full">
-      <body className="min-h-full flex flex-col antialiased">{children}</body>
+      <body className="min-h-full flex flex-col antialiased">
+        <AppGate>{children}</AppGate>
+      </body>
     </html>
   );
 }

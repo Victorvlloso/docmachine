@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import DocumentPreview from "./DocumentPreview";
+import BirthdaySection from "./BirthdaySection";
 import type { DocData } from "@/lib/types";
 import { resolveTokens, hasUnresolvedTokens, generateFilename } from "@/lib/utils";
 
@@ -24,7 +25,7 @@ const EMPTY_DOC: DocData = {
   exportQuality: 300,
 };
 
-type DocModel = "certificate" | "declaration" | "other";
+type DocModel = "certificate" | "declaration" | "other" | "birthday";
 
 export default function QuickGenerator() {
   const [model, setModel]           = useState<DocModel>("certificate");
@@ -46,9 +47,12 @@ export default function QuickGenerator() {
   const previewRef = useRef<HTMLDivElement>(null);
 
 
+  const docType: DocData["docType"] =
+    model === "other" || model === "birthday" ? "declaration" : model;
+
   const doc: DocData = {
     ...EMPTY_DOC,
-    docType: model === "other" ? "declaration" : model,
+    docType,
     orientation: model === "certificate" ? "landscape" : "portrait",
     subject: model === "declaration" ? subject : model === "other" ? customModel : "",
     bodyText,
@@ -166,7 +170,7 @@ export default function QuickGenerator() {
             textTransform: "uppercase",
           }}
         >
-          Gerador Automático de Certificações e Declarações
+          Gerador Automático de Peças Visuais
         </p>
       </div>
 
@@ -238,8 +242,8 @@ export default function QuickGenerator() {
 
           {/* Model selector */}
           <Field label="Modelo do documento">
-            <div className="flex gap-2">
-              {(["certificate", "declaration", "other"] as const).map((m) => (
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {(["certificate", "declaration", "birthday", "other"] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => setModel(m)}
@@ -259,7 +263,10 @@ export default function QuickGenerator() {
                     transition: "all 120ms cubic-bezier(.2,.7,.1,1)",
                   }}
                 >
-                  {m === "certificate" ? "Certificado" : m === "declaration" ? "Declaração" : "Outro"}
+                  {m === "certificate" ? "Certificado"
+                    : m === "declaration" ? "Declaração"
+                    : m === "birthday" ? "Aniversário"
+                    : "Outro"}
                 </button>
               ))}
             </div>
@@ -295,6 +302,12 @@ export default function QuickGenerator() {
               </div>
             )}
           </Field>
+
+          {/* Birthday template — full self-contained section */}
+          {model === "birthday" && <BirthdaySection />}
+
+          {/* Standard document fields — hidden when birthday is active */}
+          {model !== "birthday" && <>
 
           {/* Recipient */}
           <Field label="Destinatário">
@@ -493,6 +506,8 @@ export default function QuickGenerator() {
               Preencha o texto e o nome do responsável para gerar
             </p>
           )}
+
+          </>}
         </div>
       </div>
 
