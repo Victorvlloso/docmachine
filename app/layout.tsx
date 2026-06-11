@@ -5,6 +5,10 @@ import AppGate from "@/components/AppGate";
 export const metadata: Metadata = {
   title: "DocMachine — Osllo Work",
   description: "Gerador automatizado de certificados e declarações",
+  icons: {
+    icon: "/favicon.svg",
+    shortcut: "/favicon.svg",
+  },
 };
 
 export default function RootLayout({
