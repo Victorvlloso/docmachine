@@ -219,11 +219,11 @@ async function renderBirthdayCanvas(
     ctx.drawImage(iconsImg, icX, icY, icW, icH);
   } catch { /* icons unavailable */ }
 
-  // ── 6. BERLINN logo frame + photo inside inner rect ──────────────────────
+  // ── 6. BERLINN logo frame + photo/checker inside inner rect ─────────────
   //
-  // The BERLINN logo SVG (276×273) has an inner rect at x=99,y=1,w=175,h=175
-  // (the checkered placeholder area). When a photo is uploaded it fills that
-  // inner rect only — the outer box frame with BER/LINN text stays visible.
+  // The BERLINN logo SVG (276×273) inner rect (x=99,y=1,w=175,h=175) has
+  // fill="none" — so we paint the inner content first (checker or photo),
+  // then draw the logo frame on top without covering that content.
   const photoX = MX;   // 85
   const photoY = 1020;
   const photoW = 260;
@@ -232,26 +232,25 @@ async function renderBirthdayCanvas(
   try {
     const logoImg   = await loadImg("/assets/berlinn-logo.svg");
     const logoScale = Math.min(photoW / 276, photoH / 273);
-    const lw = Math.round(276 * logoScale);   // 260
-    const lh = Math.round(273 * logoScale);   // 257
-    const lx = photoX + (photoW - lw) / 2;   // 85
-    const ly = photoY + (photoH - lh) / 2;   // 1021.5
+    const lw = Math.round(276 * logoScale);
+    const lh = Math.round(273 * logoScale);
+    const lx = photoX + (photoW - lw) / 2;
+    const ly = photoY + (photoH - lh) / 2;
 
-    // Inner rect in canvas coords (SVG inner rect: x=99,y=1,w=175,h=175)
+    // Inner rect in canvas coords (SVG: x=99, y=1, w=175, h=175)
     const scX = lw / 276;
     const scY = lh / 273;
-    const ix = Math.round(lx + 99  * scX);   // ≈178
-    const iy = Math.round(ly + 1   * scY);   // ≈1022
-    const iw = Math.round(175      * scX);   // ≈165
-    const ih = Math.round(175      * scY);   // ≈165
+    const ix = Math.round(lx + 99 * scX);
+    const iy = Math.round(ly +  1 * scY);
+    const iw = Math.round(175 * scX);
+    const ih = Math.round(175 * scY);
 
     if (imageUrl) {
-      // Draw user photo clipped to the inner rect, then draw logo frame on top
+      // 1. Draw photo clipped to inner rect
       await new Promise<void>((resolve) => {
         const img = new Image();
         img.crossOrigin = "anonymous";
         img.onload = () => {
-          // Fill inner rect with the photo (cover fit)
           ctx.save();
           ctx.beginPath();
           ctx.rect(ix, iy, iw, ih);
@@ -261,17 +260,28 @@ async function renderBirthdayCanvas(
           const sh = img.naturalHeight * scale;
           ctx.drawImage(img, ix + (iw - sw) / 2, iy + (ih - sh) / 2, sw, sh);
           ctx.restore();
-          // Overlay the logo frame on top so border/text remain visible
-          ctx.drawImage(logoImg, lx, ly, lw, lh);
           resolve();
         };
-        img.onerror = () => { ctx.drawImage(logoImg, lx, ly, lw, lh); resolve(); };
+        img.onerror = () => resolve();
         img.src = imageUrl;
       });
     } else {
-      // No photo — just show the logo with the checkered inner area
-      ctx.drawImage(logoImg, lx, ly, lw, lh);
+      // 1. Draw checker pattern in inner rect (placeholder)
+      const tile = 13;
+      for (let r = 0; r * tile < ih; r++) {
+        for (let c = 0; c * tile < iw; c++) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? "#9a9a9a" : "#c0c0c0";
+          ctx.fillRect(
+            ix + c * tile, iy + r * tile,
+            Math.min(tile, ix + iw - (ix + c * tile)),
+            Math.min(tile, iy + ih - (iy + r * tile))
+          );
+        }
+      }
     }
+
+    // 2. Logo frame on top (inner rect is fill="none" so content shows through)
+    ctx.drawImage(logoImg, lx, ly, lw, lh);
   } catch {
     drawFallbackPlaceholder(ctx, photoX, photoY, photoW, photoH);
   }
